@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Online Library</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="auth-page">
+  <div class="auth-card">
+    <h1>📚 Online Library</h1>
+
+    <div id="login-form">
+      <h2>Login</h2>
+      <input type="email" id="login-email" placeholder="Email" />
+      <input type="password" id="login-password" placeholder="Password" />
+      <button onclick="login()">Login</button>
+      <p>No account? <a href="#" onclick="showRegister()">Register</a></p>
+      <p id="login-error" class="error"></p>
+    </div>
+
+    <div id="register-form" style="display:none">
+      <h2>Register</h2>
+      <input type="text" id="reg-name" placeholder="Full Name" />
+      <input type="email" id="reg-email" placeholder="Email" />
+      <input type="password" id="reg-password" placeholder="Password (min 6 chars)" />
+      <button onclick="register()">Register</button>
+      <p>Have an account? <a href="#" onclick="showLogin()">Login</a></p>
+      <p id="reg-error" class="error"></p>
+    </div>
+  </div>
+
+  <script>
+    const API = window.location.hostname === 'localhost'
+      ? 'http://localhost:9090/api'
+      : 'https://YOUR-RAILWAY-URL.up.railway.app/api';
+
+    if (localStorage.getItem('user')) {
+      window.location.href = 'books.html';
+    }
+
+    function showRegister() {
+      document.getElementById('login-form').style.display = 'none';
+      document.getElementById('register-form').style.display = 'block';
+    }
+
+    function showLogin() {
+      document.getElementById('register-form').style.display = 'none';
+      document.getElementById('login-form').style.display = 'block';
+    }
+
+    async function login() {
+      const email = document.getElementById('login-email').value;
+      const password = document.getElementById('login-password').value;
+      try {
+        const res = await fetch(`${API}/users/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          localStorage.setItem('user', JSON.stringify(data.user));
+          window.location.href = 'books.html';
+        } else {
+          document.getElementById('login-error').textContent = data.error;
+        }
+      } catch (e) {
+        document.getElementById('login-error').textContent = 'Server error. Is the backend running?';
+      }
+    }
+
+    async function register() {
+      const fullName = document.getElementById('reg-name').value;
+      const email = document.getElementById('reg-email').value;
+      const password = document.getElementById('reg-password').value;
+      try {
+        const res = await fetch(`${API}/users/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fullName, email, password })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          alert('Registered! Please login.');
+          showLogin();
+        } else {
+          document.getElementById('reg-error').textContent = data.error;
+        }
+      } catch (e) {
+        document.getElementById('reg-error').textContent = 'Server error.';
+      }
+    }
+  </script>
+</body>
+</html>

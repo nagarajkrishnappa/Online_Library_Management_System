@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Admin Dashboard</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <nav>
+    <span>📚 Library — Admin</span>
+    <div>
+      <a href="books.html">Books</a>
+      <a href="my-borrowings.html">My Borrowings</a>
+      <a href="admin.html">Admin</a>
+      <button onclick="logout()">Logout</button>
+    </div>
+  </nav>
+
+  <div class="container">
+    <h2>Admin Dashboard</h2>
+
+    <!-- Add Book Form -->
+    <div class="card">
+      <h3>Add New Book</h3>
+      <div class="form-grid">
+        <input type="text" id="b-title" placeholder="Title *" />
+        <input type="text" id="b-author" placeholder="Author *" />
+        <input type="text" id="b-isbn" placeholder="ISBN *" />
+        <input type="text" id="b-publisher" placeholder="Publisher" />
+        <input type="number" id="b-year" placeholder="Publication Year" />
+        <input type="number" id="b-copies" placeholder="Total Copies" value="1" />
+        <select id="b-category"><option value="">-- Category --</option></select>
+      </div>
+      <button onclick="addBook()">Add Book</button>
+      <p id="book-msg" class="msg"></p>
+    </div>
+
+    <!-- All Borrowings -->
+    <div class="card">
+      <h3>All Borrowings</h3>
+      <div id="all-borrowings">Loading...</div>
+    </div>
+
+    <!-- Overdue Books -->
+    <div class="card">
+      <h3>⚠️ Overdue Books</h3>
+      <div id="overdue-list">Loading...</div>
+    </div>
+  </div>
+
+  <script>
+    const API = window.location.hostname === 'localhost'
+      ? 'http://localhost:9090/api'
+      : 'https://YOUR-RAILWAY-URL.up.railway.app/api';
+    const user = JSON.parse(localStorage.getItem('user'));
+    if (!user || user.userRole !== 'ADMIN') {
+      alert('Admin access only.');
+      window.location.href = 'books.html';
+    }
+
+    async function loadCategories() {
+      const res = await fetch(`${API}/categories`);
+      const cats = await res.json();
+      const sel = document.getElementById('b-category');
+      cats.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.categoryName;
+        sel.appendChild(opt);
+      });
+    }
+
+    async function addBook() {
+      const categoryId = document.getElementById('b-category').value;
+      const body = {
+        title: document.getElementById('b-title').value,
+        author: document.getElementById('b-author').value,
+        isbn: document.getElementById('b-isbn').value,
+        publisher: document.getElementById('b-publisher').value,
+        publicationYear: parseInt(document.getElementById('b-year').value) || null,
+        totalCopies: parseInt(document.getElementById('b-copies').value) || 1,
+        availableCopies: parseInt(document.getElementById('b-copies').value) || 1,
+        category: categoryId ? { id: parseInt(categoryId) } : null
+      };
+      const res = await fetch(`${API}/books`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      const msg = document.getElementById('book-msg');
+      msg.textContent = res.ok ? `✅ ${data.message}` : `❌ ${data.error}`;
+      msg.className = `msg ${res.ok ? 'success' : 'error'}`;
+    }
+
+    async function loadAllBorrowings() {
+      const res = await fetch(`${API}/borrowings`);
+      const items = await res.json();
+      const el = document.getElementById('all-borrowings');
+      if (!items.length) { el.innerHTML = '<p>No borrowings yet.</p>'; return; }
+      el.innerHTML = `<table><thead><tr>
+        <th>ID</th><th>User</th><th>Book</th><th>Due</th><th>Status</th>
+      </tr></thead><tbody>` +
+      items.map(b => `
+        <tr>
+          <td>${b.id}</td>
+          <td>${b.user.fullName}</td>
+          <td>${b.book.title}</td>
+          <td>${b.dueDate}</td>
+          <td><span class="badge badge-${b.status.toLowerCase()}">${b.status}</span></td>
+        </tr>
+      `).join('') + '</tbody></table>';
+    }
+
+    async function loadOverdue() {
+      const res = await fetch(`${API}/borrowings/overdue`);
+      const items = await res.json();
+      const el = document.getElementById('overdue-list');
+      if (!items.length) { el.innerHTML = '<p>No overdue books. 🎉</p>'; return; }
+      el.innerHTML = `<table><thead><tr>
+        <th>User</th><th>Book</th><th>Due Date</th>
+      </tr></thead><tbody>` +
+      items.map(b => `
+        <tr class="overdue-row">
+          <td>${b.user.fullName}</td>
+          <td>${b.book.title}</td>
+          <td>${b.dueDate}</td>
+        </tr>
+      `).join('') + '</tbody></table>';
+    }
+
+    function logout() {
+      localStorage.removeItem('user');
+      window.location.href = 'index.html';
+    }
+
+    loadCategories();
+    loadAllBorrowings();
+    loadOverdue();
+  </script>
+</body>
+</html>

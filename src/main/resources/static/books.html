@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Browse Books</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <nav>
+    <span>📚 Library</span>
+    <div>
+      <a href="books.html">Books</a>
+      <a href="my-borrowings.html">My Borrowings</a>
+      <span id="nav-admin" style="display:none"><a href="admin.html">Admin</a></span>
+      <span id="nav-user"></span>
+      <button onclick="logout()">Logout</button>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="page-header">
+      <h2>Browse Books</h2>
+      <div class="search-bar">
+        <input type="text" id="search-input" placeholder="Search by title or author..." oninput="searchBooks()" />
+      </div>
+    </div>
+
+    <div id="books-grid" class="books-grid">Loading...</div>
+  </div>
+
+  <script>
+    const API = window.location.hostname === 'localhost'
+      ? 'http://localhost:9090/api'
+      : 'https://YOUR-RAILWAY-URL.up.railway.app/api';
+    const user = JSON.parse(localStorage.getItem('user'));
+    if (!user) window.location.href = 'index.html';
+
+    document.getElementById('nav-user').textContent = `👤 ${user.fullName}`;
+    if (user.userRole === 'ADMIN') document.getElementById('nav-admin').style.display = 'inline';
+
+    let allBooks = [];
+
+    async function loadBooks() {
+      const res = await fetch(`${API}/books`);
+      allBooks = await res.json();
+      renderBooks(allBooks);
+    }
+
+    function searchBooks() {
+      const q = document.getElementById('search-input').value.toLowerCase();
+      const filtered = allBooks.filter(b =>
+        b.title.toLowerCase().includes(q) || b.author.toLowerCase().includes(q)
+      );
+      renderBooks(filtered);
+    }
+
+    function renderBooks(books) {
+      const grid = document.getElementById('books-grid');
+      if (!books.length) { grid.innerHTML = '<p>No books found.</p>'; return; }
+      grid.innerHTML = books.map(b => `
+        <div class="book-card">
+          <div class="book-category">${b.category ? b.category.categoryName : 'Uncategorized'}</div>
+          <h3>${b.title}</h3>
+          <p class="author">by ${b.author}</p>
+          <p class="isbn">ISBN: ${b.isbn}</p>
+          <p class="copies ${b.availableCopies > 0 ? 'available' : 'unavailable'}">
+            ${b.availableCopies > 0 ? `✅ ${b.availableCopies} available` : '❌ Not available'}
+          </p>
+          <button onclick="borrowBook(${b.id})" ${b.availableCopies <= 0 ? 'disabled' : ''}>
+            Borrow
+          </button>
+        </div>
+      `).join('');
+    }
+
+    async function borrowBook(bookId) {
+      const days = prompt('Borrow for how many days? (default: 14)', '14');
+      if (days === null) return;
+      const res = await fetch(`${API}/borrowings/borrow`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.id, bookId, borrowingDaysCount: parseInt(days) || 14 })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert(`✅ ${data.message}`);
+        loadBooks();
+      } else {
+        alert(`❌ ${data.error}`);
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem('user');
+      window.location.href = 'index.html';
+    }
+
+    loadBooks();
+  </script>
+</body>
+</html>
