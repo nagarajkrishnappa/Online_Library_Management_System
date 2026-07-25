@@ -32,7 +32,7 @@
   <script>
     const API = window.location.hostname === 'localhost'
       ? 'http://localhost:9090/api'
-      : 'https://YOUR-RAILWAY-URL.up.railway.app/api';
+      : '/api';
     const user = JSON.parse(localStorage.getItem('user'));
     if (!user) window.location.href = 'index.html';
 
